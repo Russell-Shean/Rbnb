@@ -1,5 +1,16 @@
 # Rbnb (development version)
 
+* New `cleaning_schedule()` builds a day-by-day table of checkouts (with
+  whether to clean immediately), check-ins, and key card drop-offs;
+  `format_schedule()` and `write_schedule()` turn it into the text schedule
+  sent to cleaners. `keycard_drops()` decides when each arriving guest's card
+  is dropped off, and `month_dates()` and `next_n_days()` pick date ranges.
+* New `same_day_checkins()` and `format_same_day_message()` find and announce
+  last-minute bookings arriving the day they were made.
+* New `find_overlaps()` finds bookings that overlap in the same unit, and
+  `cleaning_schedule()` warns about them. `build_reservations()` gains
+  `booked_at` and `unresolved_change`, which flags accepted changes the emails
+  don't describe (typically ones the host proposed).
 * New `build_reservations()` turns Airbnb emails into one row per reservation,
   combining confirmations, arrival reminders, cancellations, and accepted
   changes (including changes to the number of guests only). Accepted changes

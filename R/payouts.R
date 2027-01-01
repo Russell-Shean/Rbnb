@@ -41,9 +41,7 @@ summarise_payouts <- function(reservations, period = c("month", "year", "all")) 
       "i" = "Use the output of {.fn build_reservations}."
     ))
   }
-  if ("status" %in% names(reservations)) {
-    reservations <- reservations[reservations$status %in% "confirmed", , drop = FALSE]
-  }
+  reservations <- active_reservations(reservations)
 
   reservations$period <- switch(
     period,

@@ -16,7 +16,9 @@
 #'    reservation through the Airbnb message thread, and to the guest's change
 #'    request through the reservation's original dates. A change is applied
 #'    only if it is newer than the latest confirmation or reminder, since
-#'    later reminders already include it.
+#'    later reminders already include it. Changes proposed by the host have
+#'    no request email, so they can't be applied; those reservations are
+#'    flagged in `unresolved_change`. [find_overlaps()] can help spot them.
 #'
 #' @inheritParams classify_airbnb_emails
 #' @param emails Emails as returned by [fetch_airbnb_emails()] or
@@ -32,8 +34,11 @@
 #'   `guest_name`, `guest_first_name`, `checkin_date`, `checkout_date`,
 #'   `checkin_time`, `checkout_time`, `nights`, `adults`, `children`,
 #'   `infants`, `guests`, `thread_id`, `changed` (whether an accepted change
-#'   was applied), `updated_at` (when the latest details were received), and
-#'   `source` (which kind of email they came from).
+#'   was applied), `unresolved_change` (whether a change was accepted that
+#'   the emails don't describe, typically one the host proposed; check these
+#'   in the Airbnb app), `booked_at` (when the first email about the booking
+#'   arrived, normally the confirmation), `updated_at` (when the latest details
+#'   were received), and `source` (which kind of email they came from).
 #'
 #'   Payment details, from the host payout section of the latest email:
 #'   * `currency`: the currency code, e.g. `"TWD"`.
@@ -75,6 +80,7 @@ build_reservations <- function(emails,
 
   reservations <- latest_details(stays)
   reservations$changed <- FALSE
+  reservations$unresolved_change <- FALSE
   reservations <- apply_changes(
     reservations,
     stays,
@@ -99,7 +105,7 @@ build_reservations <- function(emails,
     "guest_name", "guest_first_name", "checkin_date", "checkout_date",
     "checkin_time", "checkout_time", "nights", "adults", "children",
     "infants", "guests", payment_columns, "thread_id", "changed",
-    "updated_at", "source"
+    "unresolved_change", "booked_at", "updated_at", "source"
   )]
 }
 
@@ -152,6 +158,7 @@ latest_details <- function(stays) {
     dplyr::group_by(.data$confirmation_code) |>
     dplyr::summarise(
       updated_at = dplyr::first(.data$received_at),
+      booked_at = dplyr::last(.data$received_at),
       source = dplyr::first(.data$source),
       dplyr::across(
         dplyr::all_of(c(
@@ -204,6 +211,11 @@ apply_changes <- function(reservations, stays, requests, accepted) {
     candidate <- !used & requests$received_at <= a$received_at &
       (same_dates | (no_dates & same_guest & same_listing))
     if (!any(candidate)) {
+      # Usually a change the host proposed: the guest accepted it, but no
+      # email says what changed.
+      if (a$received_at > reservations$updated_at[row]) {
+        reservations$unresolved_change[row] <- TRUE
+      }
       next
     }
     pick <- which(candidate)[which.max(requests$received_at[candidate])]
@@ -222,6 +234,7 @@ apply_changes <- function(reservations, stays, requests, accepted) {
       reservations$guests[row] <- r$requested_guests
     }
     reservations$changed[row] <- TRUE
+    reservations$unresolved_change[row] <- FALSE
     reservations$updated_at[row] <- a$received_at
     reservations$source[row] <- "change_accepted"
   }
@@ -258,4 +271,55 @@ unit_names <- function(reservations, listings) {
   }
   mapped <- as.character(listings$unit)[match(reservations$room_id, as.character(listings$room_id))]
   ifelse(is.na(mapped), unit, mapped)
+}
+
+#' Find reservations that overlap in the same unit
+#'
+#' Two confirmed bookings can't really occupy the same unit on the same
+#' night, so an overlap usually means a change the emails don't describe,
+#' such as a guest leaving early after a change the host proposed. Check
+#' these in the Airbnb app.
+#'
+#' @param reservations A reservations table from [build_reservations()].
+#' @returns A tibble with one row per overlapping pair: `unit`, the earlier
+#'   booking's `confirmation_code`, `checkin_date`, and `checkout_date`, the
+#'   later booking's `other_confirmation_code`, `other_checkin_date`, and
+#'   `other_checkout_date`, and `nights_overlapping`.
+#' @export
+#' @examples
+#' reservations <- data.frame(
+#'   confirmation_code = c("HM1", "HM2"),
+#'   unit = "1A",
+#'   checkin_date = as.Date(c("2027-03-01", "2027-03-04")),
+#'   checkout_date = as.Date(c("2027-03-06", "2027-03-08"))
+#' )
+#' find_overlaps(reservations)
+find_overlaps <- function(reservations) {
+  check_reservations(reservations, c("confirmation_code", "unit", "checkin_date", "checkout_date"))
+  r <- active_reservations(reservations)
+  r <- r[order(r$unit, r$checkin_date), c("confirmation_code", "unit", "checkin_date",
+                                          "checkout_date")]
+  pairs <- dplyr::inner_join(
+    r, r, by = "unit", suffix = c("", "_other"), relationship = "many-to-many"
+  )
+  pairs <- pairs[
+    pairs$confirmation_code != pairs$confirmation_code_other &
+      (pairs$checkin_date < pairs$checkin_date_other |
+         (pairs$checkin_date == pairs$checkin_date_other &
+            pairs$confirmation_code < pairs$confirmation_code_other)) &
+      pairs$checkin_date_other < pairs$checkout_date,
+    ,
+    drop = FALSE
+  ]
+  overlap_end <- pmin(pairs$checkout_date, pairs$checkout_date_other)
+  tibble::tibble(
+    unit = pairs$unit,
+    confirmation_code = pairs$confirmation_code,
+    checkin_date = pairs$checkin_date,
+    checkout_date = pairs$checkout_date,
+    other_confirmation_code = pairs$confirmation_code_other,
+    other_checkin_date = pairs$checkin_date_other,
+    other_checkout_date = pairs$checkout_date_other,
+    nights_overlapping = as.integer(overlap_end - pairs$checkin_date_other)
+  )
 }

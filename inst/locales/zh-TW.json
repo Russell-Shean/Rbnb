@@ -1,0 +1,43 @@
+{
+  "code": "zh-TW",
+  "subject": {
+    "confirmation": "^\\s*預訂已確認",
+    "reminder": "^\\s*提醒：.*快要入住了",
+    "cancellation": "^\\s*已取消：",
+    "change_request": "想要更改預訂\\s*$",
+    "change_accepted": "^\\s*(預訂已更新|預訂變更已獲接受|你的預訂變更已接受)",
+    "inquiry": "住宿諮詢",
+    "review": "評價"
+  },
+  "stay_block": "入住\\s*退房(.*?)人數",
+  "guest_block": "人數(.*?)確認碼",
+  "date": "(?:(\\d{4})\\s*年\\s*)?(\\d{1,2})\\s*月\\s*(\\d{1,2})\\s*日",
+  "time": "(上午|中午|下午|晚上|凌晨)\\s*(\\d{1,2}):(\\d{2})",
+  "time_periods": {
+    "上午": "am",
+    "中午": "noon",
+    "下午": "pm",
+    "晚上": "pm",
+    "凌晨": "midnight"
+  },
+  "adults": "(\\d+)\\s*名成人",
+  "children": "(\\d+)\\s*名兒童",
+  "infants": "(\\d+)\\s*名嬰幼兒",
+  "confirmation_code": "確認碼\\s*([A-Z0-9]{8,12})",
+  "confirmation_guest_name": "預訂已確認\\s*-\\s*(.+?)於",
+  "confirmation_guest_first_name": "已確認！\\s*(.+?)於",
+  "reminder_guest_first_name": "提醒：\\s*(.+?)快要入住了",
+  "cancellation_code": "預訂\\s*([A-Z0-9]{8,12})",
+  "change_request_guest_name": "^\\s*(.+?)想要更改預訂",
+  "change_original_dates": "原來的日期(.*?)申請的日期",
+  "change_requested_dates": "申請的日期(.*?)(?:原來的房客|如果您接受|$)",
+  "change_original_guests": "原來的房客\\s*(\\d+)\\s*人",
+  "change_requested_guests": "申請的房客\\s*(\\d+)\\s*人",
+  "change_accepted_guest_name": "(?:[你您]與\\s*(.+?)\\s*的預訂已(?:經)?更新|^\\s*(.+?)同意變更)",
+  "guest_total": "總金額\\s*\\(([A-Z]{3})\\)\\s*(-?\\s*[^\\s\\d]{0,5}\\s?[\\d,]+(?:\\.\\d+)?)",
+  "payout_block": "房東收款(.*?)(?:查看收入|請耐心等待|出租收入會在|取消政策|$)",
+  "payout_total": "(?:您賺取|你的收入)\\s*(-?\\s*[^\\s\\d]{0,5}\\s?[\\d,]+(?:\\.\\d+)?)",
+  "payout_accommodation": "(?:\\d+\\s*晚房費|住宿總額)\\s*(-?\\s*[^\\s\\d]{0,5}\\s?[\\d,]+(?:\\.\\d+)?)",
+  "payout_cleaning_fee": "清潔費\\s*(-?\\s*[^\\s\\d]{0,5}\\s?[\\d,]+(?:\\.\\d+)?)",
+  "payout_host_fee": "房東服務費\\s*\\([\\d.]+%\\)\\s*(-?\\s*[^\\s\\d]{0,5}\\s?[\\d,]+(?:\\.\\d+)?)"
+}

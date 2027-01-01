@@ -4,6 +4,8 @@ Version: 0.0.0.9000
 Authors@R: 
     person("Russell", "Shean", , "russshean@gmail.com", role = c("aut", "cre"))
 Description: Tools for working with Airbnb data in R.
+Depends: 
+    R (>= 4.1.0)
 License: file LICENSE
 URL: https://www.russellshean.com/Rbnb/, https://github.com/Russell-Shean/Rbnb
 BugReports: https://github.com/Russell-Shean/Rbnb/issues
@@ -17,7 +19,9 @@ Config/roxygen2/version: 8.0.0
 Imports: 
     base64enc,
     cli,
+    dplyr,
     httr2,
     jsonlite,
     rlang,
+    stringr,
     tibble

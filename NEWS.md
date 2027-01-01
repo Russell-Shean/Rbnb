@@ -1,5 +1,22 @@
 # Rbnb (development version)
 
+* New `build_reservations()` turns Airbnb emails into one row per reservation,
+  combining confirmations, arrival reminders, cancellations, and accepted
+  changes (including changes to the number of guests only). Accepted changes
+  are linked to their reservation through the Airbnb message thread.
+* New `classify_airbnb_emails()` labels each Airbnb email by type, and
+  `parse_confirmations()`, `parse_reminders()`, `parse_cancellations()`,
+  `parse_change_requests()`, and `parse_confirmed_changes()` extract the
+  details of each type.
+* `build_reservations()` includes payment details from each booking's host
+  payout section: `currency`, `guest_paid`, `accommodation`, `cleaning_fee`,
+  `host_fee`, `adjustments`, and `payout`. New `summarise_payouts()` totals
+  them per unit and month (or year), to track what each property earns.
+* New `airbnb_listings()` lists the listings (room IDs and titles) found in
+  your emails, to help map them to your own unit names.
+* New `airbnb_locale()` and `airbnb_locales()`: email parsing rules are stored
+  per language in `inst/locales/`. Traditional Chinese (`"zh-TW"`) is
+  supported.
 * New `fetch_airbnb_emails()` downloads Airbnb emails from Gmail, with an
   optional JSON cache so later runs only download new emails.
   `read_email_json()` reads that cache, including `emails_from_api.json` files

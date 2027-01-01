@@ -1,5 +1,11 @@
 # Rbnb (development version)
 
+* New `drive_upload()` uploads a file to a Google Drive folder, replacing a
+  file of the same name and optionally converting it to a Google Doc or Sheet.
+* New `gmail_send()` sends an email, with optional attachments, from the
+  authorised Gmail account.
+* New `line_push()` sends a LINE message through a Messaging API channel,
+  splitting long text into several messages instead of cutting it off.
 * New `payment_schedule()` lists what to pay cleaners: one cleaning per
   checkout and one key card drop-off per arriving guest, with fees that can
   change over time or differ per unit. `invoice_table()` lays the payments out

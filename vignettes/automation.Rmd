@@ -1,0 +1,162 @@
+---
+title: "Automating with GitHub Actions"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Automating with GitHub Actions}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>", eval = FALSE)
+```
+
+Once `vignette("Rbnb")` works on your computer, you can run it every day on
+GitHub Actions for free. This article sets up two scheduled jobs:
+
+* **Every morning:** download new emails, rebuild the reservations, then send
+  the cleaning team the schedule for the next 20 days on LINE, and keep this
+  month's schedule and invoice up to date in Google Drive.
+* **Every afternoon:** alert the team about guests who booked today and arrive
+  today.
+
+## 1. Create a private repository
+
+Create a **private** GitHub repository for your automation. It will run code
+that handles your guests' personal details. Nothing with guest data is ever
+committed: the email cache lives in the GitHub Actions cache instead.
+
+Add a `.gitignore` containing:
+
+```
+data/
+.Renviron
+*.xlsx
+```
+
+## 2. Add secrets
+
+In the repository, go to **Settings → Secrets and variables → Actions** and
+add:
+
+| Secret | Value |
+|---|---|
+| `GOOGLE_OAUTH_CLIENT_ID` | From your Google Cloud OAuth client |
+| `GOOGLE_OAUTH_CLIENT_SECRET` | From your Google Cloud OAuth client |
+| `GOOGLE_OAUTH_REFRESH_TOKEN` | From `rbnb_auth()`, see `vignette("Rbnb")` |
+| `LINE_CHANNEL_ACCESS_TOKEN` | From your LINE Messaging API channel |
+
+Keep IDs that aren't secret but are specific to you (Drive folder, LINE group)
+in the scripts below, or add them as secrets too if you prefer.
+
+## 3. The daily script
+
+Save this as `daily.R`:
+
+```{r}
+library(Rbnb)
+
+tz <- "Asia/Taipei"
+emails <- fetch_airbnb_emails(cache = "data/airbnb_emails.json")
+
+listings <- data.frame(
+  room_id = c("1000000000000000001", "1000000000000000002"),
+  unit = c("701", "1203")
+)
+reservations <- build_reservations(emails, listings = listings, tz = tz)
+today <- as.Date(format(Sys.time(), tz = tz))
+
+# Cleaning schedule for the next 20 days, sent to the team's LINE group.
+schedule <- cleaning_schedule(reservations, next_n_days(20, today))
+line_push(
+  "C0123456789abcdef",
+  c("Here's the schedule for the next 20 days!",
+    format_schedule(schedule, key_location = "the lobby safe"))
+)
+
+# This month's schedule and cleaner invoice, kept up to date in Drive.
+this_month <- month_dates("this", today)
+write_schedule(cleaning_schedule(reservations, this_month), "schedule.txt",
+               dates = this_month, key_location = "the lobby safe")
+payments <- payment_schedule(reservations, cleaning_fee = 1200, keycard_fee = 100)
+write_invoice_xlsx(payments, "invoice.xlsx", dates = this_month)
+
+folder <- "1AbCdEf..."
+drive_upload("schedule.txt", folder, name = "Cleaning schedule - this month")
+drive_upload("invoice.xlsx", folder, name = paste("Cleaning invoice", format(today, "%Y-%m")))
+```
+
+and this as `same_day.R`:
+
+```{r}
+library(Rbnb)
+
+tz <- "Asia/Taipei"
+emails <- fetch_airbnb_emails(cache = "data/airbnb_emails.json")
+reservations <- build_reservations(emails, tz = tz)
+today <- as.Date(format(Sys.time(), tz = tz))
+
+# Sends nothing when there are no same-day check-ins.
+line_push(
+  "C0123456789abcdef",
+  format_same_day_message(same_day_checkins(reservations, today, tz = tz))
+)
+```
+
+## 4. The workflow
+
+Save this as `.github/workflows/airbnb.yaml`. The cron times are in UTC:
+00:00 and 06:00 UTC are 8am and 2pm in Taiwan.
+
+```yaml
+name: Airbnb automation
+
+on:
+  schedule:
+    - cron: "0 0 * * *"   # daily schedule
+    - cron: "0 6 * * *"   # same-day check-in alert
+  workflow_dispatch:
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    env:
+      GOOGLE_OAUTH_CLIENT_ID: ${{ secrets.GOOGLE_OAUTH_CLIENT_ID }}
+      GOOGLE_OAUTH_CLIENT_SECRET: ${{ secrets.GOOGLE_OAUTH_CLIENT_SECRET }}
+      GOOGLE_OAUTH_REFRESH_TOKEN: ${{ secrets.GOOGLE_OAUTH_REFRESH_TOKEN }}
+      LINE_CHANNEL_ACCESS_TOKEN: ${{ secrets.LINE_CHANNEL_ACCESS_TOKEN }}
+    steps:
+      - uses: actions/checkout@v7
+
+      # Restore the email cache from the last run, and save it afterwards.
+      - uses: actions/cache@v4
+        with:
+          path: data/
+          key: airbnb-emails-${{ github.run_id }}
+          restore-keys: airbnb-emails-
+
+      - uses: r-lib/actions/setup-r@v2
+        with:
+          use-public-rspm: true
+
+      - uses: r-lib/actions/setup-r-dependencies@v2
+        with:
+          packages: github::Russell-Shean/Rbnb
+
+      - name: Daily schedule
+        if: github.event.schedule == '0 0 * * *' || github.event_name == 'workflow_dispatch'
+        run: Rscript daily.R
+
+      - name: Same-day check-ins
+        if: github.event.schedule == '0 6 * * *'
+        run: Rscript same_day.R
+```
+
+GitHub deletes caches that haven't been used for 7 days. If that happens, the
+next run downloads all your Airbnb emails again, which is slower but fine.
+
+## Testing it
+
+Run the workflow by hand from the **Actions** tab (**Run workflow**). Before
+pointing it at your team, send messages to your own LINE user ID and upload to
+a test Drive folder.

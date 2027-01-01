@@ -17,7 +17,7 @@ line_max_messages <- 5
 #' @param to The user, group, or room ID to send to. Group IDs start with
 #'   `"C"`, user IDs with `"U"`.
 #' @param text The message text. `NULL` or `""` sends nothing, so you can pass
-#'   the result of `format_same_day_message()` directly.
+#'   the result of [format_same_day_message()] directly.
 #' @param token The channel access token.
 #' @returns The number of messages sent, invisibly.
 #' @export

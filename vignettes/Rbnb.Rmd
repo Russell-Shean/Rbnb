@@ -1,0 +1,200 @@
+---
+title: "Get started with Rbnb"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Get started with Rbnb}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>", eval = FALSE)
+```
+
+Airbnb doesn't offer hosts an API, but it does email you about every booking:
+confirmations, arrival reminders, cancellations, and changes. Rbnb reads those
+emails from your Gmail account and turns them into a table of reservations,
+then helps you run the day-to-day business with it: cleaning schedules, key card
+drop-offs, cleaner invoices, payout tracking, and messages to your team.
+
+This guide walks through a first run on your own computer. To run it every day
+without you, see `vignette("automation")`.
+
+```{r}
+library(Rbnb)
+```
+
+## 1. Let Rbnb read your Gmail
+
+Rbnb talks to Google through an OAuth client in your own Google Cloud project.
+You only set this up once.
+
+1. Go to the [Google Cloud console](https://console.cloud.google.com/) and
+   create a project.
+2. Under **APIs & Services → Library**, enable the **Gmail API**. If you want
+   to upload files to Drive, enable the **Google Drive API** too.
+3. Under **APIs & Services → OAuth consent screen**, choose **External** and
+   add your Gmail address as a test user.
+4. Under **APIs & Services → Credentials**, create an **OAuth client ID** of
+   type **Desktop app**. Note the client ID and client secret.
+5. Save them in your `.Renviron` file (run `usethis::edit_r_environ()` to open
+   it), then restart R:
+
+   ```
+   GOOGLE_OAUTH_CLIENT_ID=1234-abc.apps.googleusercontent.com
+   GOOGLE_OAUTH_CLIENT_SECRET=GOCSPX-...
+   ```
+
+6. Sign in once. A browser window opens for you to approve access:
+
+   ```{r}
+   token <- rbnb_auth(refresh_token = "")
+   ```
+
+   Then save `token$refresh_token` as `GOOGLE_OAUTH_REFRESH_TOKEN` in
+   `.Renviron` so you don't need the browser again.
+
+::: {.alert .alert-warning}
+While your consent screen is in **Testing** mode, Google expires refresh tokens
+after 7 days. For a long-running setup, set the app's publishing status to
+**In production**. Google will show an "unverified app" warning when you sign
+in, which is expected for an app only you use.
+:::
+
+Never put these values in your code or commit `.Renviron` to Git.
+
+## 2. Download your Airbnb emails
+
+```{r}
+emails <- fetch_airbnb_emails(cache = "data/airbnb_emails.json")
+```
+
+The first run downloads every email from Airbnb, which can take a few minutes.
+With a `cache` file, later runs only download new emails.
+
+The cache holds your guests' names and booking details, so keep it private:
+add `data/` to your `.gitignore`, and never commit it to a public repository.
+
+## 3. Name your units
+
+Airbnb identifies each listing by a long room ID. List the ones in your emails:
+
+```{r}
+airbnb_listings(emails)
+#> # A tibble: 3 × 4
+#>   room_id             listing_title          reservations last_seen
+#>   <chr>               <chr>                         <int> <dttm>
+#> 1 1000000000000000001 CITY LOFT WITH VIEWS             41 2027-01-01 09:12:00
+#> 2 1000000000000000002 Quiet Studio Near MRT            38 2026-12-30 17:40:00
+#> 3 1000000000000000003 Family Apartment                 12 2026-12-28 08:05:00
+```
+
+and give each one the name your team uses, such as a room number:
+
+```{r}
+listings <- data.frame(
+  room_id = c("1000000000000000001", "1000000000000000002", "1000000000000000003"),
+  unit = c("701", "1203", "Family")
+)
+```
+
+If you skip this, each unit is named after its latest Airbnb listing title.
+
+## 4. Build the reservations table
+
+```{r}
+reservations <- build_reservations(emails, listings = listings, tz = "Asia/Taipei")
+```
+
+You get one row per booking, with the latest dates, check-in and checkout times,
+guest counts, and payout details. Set `tz` to the time zone you receive emails
+in; Rbnb uses it to work out the year of dates that Airbnb writes without one.
+
+Rbnb applies changes that guests request and you accept. It can't apply
+changes **you** propose as host, because Airbnb doesn't email the new dates.
+Those bookings are marked in `unresolved_change`, and `find_overlaps()` lists
+bookings that overlap in the same unit, which usually has the same cause.
+Check both in the Airbnb app:
+
+```{r}
+reservations[reservations$unresolved_change, ]
+find_overlaps(reservations)
+```
+
+## 5. Track payouts
+
+```{r}
+summarise_payouts(reservations, period = "month")
+```
+
+This totals what each unit earned per month of check-in: nights booked, what
+guests paid, the nightly rate total, cleaning fees, Airbnb's host fee,
+discounts and adjustments, and your payout.
+
+## 6. Make a cleaning schedule
+
+```{r}
+schedule <- cleaning_schedule(reservations, next_n_days(20))
+cat(format_schedule(schedule, key_location = "the lobby safe"), sep = "\n")
+#> 03-05
+#> (701)
+#> Check out: Ann 11:00 Clean immediately
+#> Check in: 2027-03-05 Ben(3) 16:00
+#> Drop Keycard : (701) Ben the lobby safe
+#> ...
+```
+
+For each checkout, the schedule says whether to clean right away (the next
+guest arrives that day) and who arrives next. `keycard_drops()` decides when
+each arriving guest's key card is dropped off: at the previous checkout if it's
+within `lead_days` (3 by default), otherwise the day before check-in.
+
+Use `month_dates("this")` or `month_dates("next")` for a whole month, and
+`write_schedule()` to save the text to a file.
+
+To catch last-minute bookings, `same_day_checkins()` finds guests who booked on
+the day they arrive:
+
+```{r}
+format_same_day_message(same_day_checkins(reservations, tz = "Asia/Taipei"))
+```
+
+## 7. Pay your cleaners
+
+```{r}
+fees <- data.frame(from = as.Date(c("2000-01-01", "2025-09-01")), fee = c(1000, 1200))
+payments <- payment_schedule(reservations, cleaning_fee = fees, keycard_fee = 100)
+write_invoice_xlsx(
+  payments, "invoice.xlsx",
+  dates = month_dates("this"),
+  unit_groups = list(owner_a = c("701", "1203"), owner_b = "Family")
+)
+```
+
+The invoice has one row per day and a column per unit. Units in the same
+`unit_groups` entry share a subtotal, which is handy when different owners pay
+for different units.
+
+## 8. Share with your team
+
+```{r}
+# Upload to a Google Drive folder (the ID is the end of the folder's URL).
+link <- drive_upload("invoice.xlsx", folder_id = "1AbCdEf...", name = "Invoice")
+
+# Send a LINE message to your cleaning team's group.
+line_push("C0123456789abcdef", paste(format_schedule(schedule), collapse = "\n"))
+
+# Or email it.
+gmail_send("cleaner@example.com", "This month's invoice", "Attached!",
+           attachments = "invoice.xlsx")
+```
+
+`line_push()` needs a [LINE Messaging API](https://developers.line.biz/en/docs/messaging-api/getting-started/)
+channel; store its access token in `LINE_CHANNEL_ACCESS_TOKEN`.
+
+## Email language
+
+Rbnb currently reads Airbnb emails in Traditional Chinese (`"zh-TW"`), which is
+what your emails look like if your Airbnb account language is 中文 (繁體).
+The reading rules are stored as data (see `airbnb_locale()`), so other
+languages can be added without changing the code. Contributions are welcome.

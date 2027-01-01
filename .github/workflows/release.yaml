@@ -1,0 +1,57 @@
+# When a release version (X.Y.Z) lands on `main`, tag it as vX.Y.Z and publish
+# a GitHub release whose notes are that version's section of NEWS.md.
+# Publishing the release also triggers the pkgdown workflow.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+name: release.yaml
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - name: Read version
+        id: version
+        run: |
+          version=$(grep -E '^Version:' DESCRIPTION | sed -E 's/^Version:[[:space:]]*//')
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if echo "$version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$' && \
+             ! git rev-parse -q --verify "refs/tags/v$version" >/dev/null; then
+            echo "release=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "release=false" >> "$GITHUB_OUTPUT"
+            echo "Nothing to release for version $version."
+          fi
+
+      - name: Extract release notes from NEWS.md
+        if: steps.version.outputs.release == 'true'
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          awk -v v="$VERSION" '
+            $0 ~ "^# " { if (found) exit; if (index($0, "# Rbnb " v) == 1) { found = 1; next } }
+            found { print }
+          ' NEWS.md > RELEASE_NOTES.md
+          cat RELEASE_NOTES.md
+
+      - name: Create tag and GitHub release
+        if: steps.version.outputs.release == 'true'
+        env:
+          # A PAT (secrets.RELEASE_TOKEN) lets the published release trigger
+          # other workflows such as pkgdown; GITHUB_TOKEN events do not.
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          gh release create "v$VERSION" \
+            --target "$GITHUB_SHA" \
+            --title "Rbnb $VERSION" \
+            --notes-file RELEASE_NOTES.md

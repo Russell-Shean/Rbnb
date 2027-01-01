@@ -1,0 +1,15 @@
+Package: Rbnb
+Title: Tools for Getting Airbnb Data without an API
+Version: 0.0.0.9000
+Authors@R: 
+    person("Russell", "Shean", , "russshean@gmail.com", role = c("aut", "cre"))
+Description: Tools for working with Airbnb data in R.
+License: file LICENSE
+URL: https://github.com/Russell-Shean/Rbnb
+BugReports: https://github.com/Russell-Shean/Rbnb/issues
+Encoding: UTF-8
+Roxygen: list(markdown = TRUE)
+Suggests: 
+    testthat (>= 3.0.0)
+Config/testthat/edition: 3
+Config/roxygen2/version: 8.0.0

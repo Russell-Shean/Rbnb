@@ -1,0 +1,63 @@
+# Enforces the versioning rules in .github/CONTRIBUTING.md.
+#
+# - PRs into `main` (release/* and hotfix/* branches) must carry a release
+#   version (MAJOR.MINOR.PATCH, no .9000 suffix) that is greater than the most
+#   recent vX.Y.Z tag, and NEWS.md must have a matching heading.
+# - PRs into `develop` must keep a development version (MAJOR.MINOR.PATCH.9000).
+on:
+  pull_request:
+    branches: [main, develop]
+
+name: version-check.yaml
+
+permissions: read-all
+
+jobs:
+  version-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - name: Check DESCRIPTION version and NEWS.md
+        env:
+          BASE_REF: ${{ github.base_ref }}
+          HEAD_REF: ${{ github.head_ref }}
+        run: |
+          set -euo pipefail
+          version=$(grep -E '^Version:' DESCRIPTION | sed -E 's/^Version:[[:space:]]*//')
+          echo "DESCRIPTION version: $version"
+          echo "PR: $HEAD_REF -> $BASE_REF"
+
+          if [ "$BASE_REF" = "main" ]; then
+            case "$HEAD_REF" in
+              release/*|hotfix/*) ;;
+              *) echo "::error::Only release/* or hotfix/* branches may be merged into main."; exit 1 ;;
+            esac
+
+            if ! echo "$version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
+              echo "::error::PRs into main need a release version (X.Y.Z), found '$version'. Run usethis::use_version()."
+              exit 1
+            fi
+
+            latest=$(git tag --list 'v[0-9]*.[0-9]*.[0-9]*' | sed 's/^v//' | sort -V | tail -n 1)
+            if [ -n "$latest" ]; then
+              highest=$(printf '%s\n%s\n' "$latest" "$version" | sort -V | tail -n 1)
+              if [ "$version" = "$latest" ] || [ "$highest" != "$version" ]; then
+                echo "::error::Version $version must be greater than the latest release v$latest."
+                exit 1
+              fi
+            fi
+
+            if ! grep -Eq "^# Rbnb ${version//./\\.}([[:space:]]|$)" NEWS.md; then
+              echo "::error::NEWS.md needs a '# Rbnb $version' heading describing this release."
+              exit 1
+            fi
+          else
+            if ! echo "$version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+\.9[0-9]{3}$'; then
+              echo "::error::develop must carry a development version (X.Y.Z.9000), found '$version'. Run usethis::use_dev_version()."
+              exit 1
+            fi
+          fi
+          echo "Version checks passed."

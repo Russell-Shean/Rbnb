@@ -4,13 +4,14 @@
 \name{Rbnb-package}
 \alias{Rbnb}
 \alias{Rbnb-package}
-\title{Rbnb: Tools for Working with Airbnb Data}
+\title{Rbnb: Tools for Getting Airbnb Data without an API}
 \description{
 Tools for working with Airbnb data in R.
 }
 \seealso{
 Useful links:
 \itemize{
+  \item \url{https://www.russellshean.com/Rbnb/}
   \item \url{https://github.com/Russell-Shean/Rbnb}
   \item Report bugs at \url{https://github.com/Russell-Shean/Rbnb/issues}
 }

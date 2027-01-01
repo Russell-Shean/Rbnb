@@ -82,3 +82,16 @@ test_that("airbnb_listings lists rooms with their latest title", {
   expect_equal(one$reservations, 4L)
   expect_equal(one$listing_title, "TEST LOFT ONE")
 })
+
+test_that("without listings, a renamed listing keeps one unit name", {
+  box <- dplyr::bind_rows(
+    fake_mailbox(),
+    fake_confirmation("r1", "2027-03-08 03:00:00", "HMRRRR0008", "Rae Sun", "Rae",
+                      "1000000000000000001", "Test Loft One Renamed",
+                      "2027年8月1日 週日", "2027年8月3日 週二", thread = "9000000008")
+  )
+  res <- build_reservations(box, tz = "Asia/Taipei")
+  loft <- res[res$room_id == "1000000000000000001", ]
+  expect_equal(unique(loft$unit), "Test Loft One Renamed")
+  expect_true("Test Loft One" %in% loft$listing_title)
+})

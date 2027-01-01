@@ -110,6 +110,15 @@ to_24h <- function(period_word, hour, minute, locale) {
   sprintf("%02d:%s", hour, minute)
 }
 
+# Converts amounts such as "$17,956.25" or "-$3,293.75" to numbers. Currency
+# symbols (which may contain dots) are ignored; only the trailing number and
+# a leading minus sign count.
+parse_amount <- function(x) {
+  number <- stringr::str_extract(x, "[0-9][0-9,]*(\\.[0-9]+)?$")
+  value <- as.numeric(gsub(",", "", number))
+  ifelse(grepl("^\\s*-", x), -value, value)
+}
+
 # Title-cases names that Airbnb wrote entirely in upper case (e.g. "ANNA-MARIE").
 tidy_name <- function(x) {
   upper <- !is.na(x) & grepl("[A-Z]", x) & x == toupper(x)

@@ -24,7 +24,7 @@
 #' @param listings Optional data frame with columns `room_id` and `unit`,
 #'   giving each Airbnb listing your own name for it (such as a room number).
 #'   Use [airbnb_listings()] to find your room IDs. Listings not in the table
-#'   use their Airbnb title as the unit.
+#'   use their most recent Airbnb title as the unit.
 #' @param include_cancelled If `TRUE`, keep cancelled reservations, marked in
 #'   the `status` column.
 #' @returns A tibble with one row per reservation, sorted by check-in date:
@@ -34,6 +34,20 @@
 #'   `infants`, `guests`, `thread_id`, `changed` (whether an accepted change
 #'   was applied), `updated_at` (when the latest details were received), and
 #'   `source` (which kind of email they came from).
+#'
+#'   Payment details, from the host payout section of the latest email:
+#'   * `currency`: the currency code, e.g. `"TWD"`.
+#'   * `guest_paid`: the total the guest paid.
+#'   * `accommodation`: the nightly rate total before fees.
+#'   * `cleaning_fee`: the cleaning fee paid to the host.
+#'   * `host_fee`: Airbnb's host service fee (negative).
+#'   * `adjustments`: discounts and price adjustments (usually negative), so
+#'     that `accommodation + cleaning_fee + host_fee + adjustments == payout`.
+#'   * `payout`: what the host receives.
+#'
+#'   If an accepted change is newer than the latest confirmation or reminder
+#'   (`source == "change_accepted"`), the payment details predate the change.
+#'   Use [summarise_payouts()] to total payouts per unit and month.
 #' @seealso [parse_airbnb_emails] for the individual email parsers.
 #' @export
 #' @examples
@@ -84,7 +98,8 @@ build_reservations <- function(emails,
     "confirmation_code", "status", "unit", "room_id", "listing_title",
     "guest_name", "guest_first_name", "checkin_date", "checkout_date",
     "checkin_time", "checkout_time", "nights", "adults", "children",
-    "infants", "guests", "thread_id", "changed", "updated_at", "source"
+    "infants", "guests", payment_columns, "thread_id", "changed",
+    "updated_at", "source"
   )]
 }
 
@@ -139,9 +154,11 @@ latest_details <- function(stays) {
       updated_at = dplyr::first(.data$received_at),
       source = dplyr::first(.data$source),
       dplyr::across(
-        c("thread_id", "room_id", "listing_title", "guest_name", "guest_first_name",
+        dplyr::all_of(c(
+          "thread_id", "room_id", "listing_title", "guest_name", "guest_first_name",
           "checkin_date", "checkout_date", "checkin_time", "checkout_time",
-          "adults", "children", "infants", "guests"),
+          "adults", "children", "infants", "guests", payment_columns
+        )),
         first_known
       ),
       .groups = "drop"
@@ -222,8 +239,15 @@ listing_matches <- function(titles, title) {
   is.na(titles) | startsWith(a, b) | startsWith(b, a)
 }
 
+# Units come from `listings` where given; otherwise each room's most recent
+# listing title, so renaming a listing doesn't split it into two units.
 unit_names <- function(reservations, listings) {
-  unit <- reservations$listing_title
+  latest <- order(reservations$updated_at, decreasing = TRUE)
+  titles <- reservations$listing_title[latest]
+  rooms <- reservations$room_id[latest]
+  keep <- !is.na(titles) & !duplicated(rooms)
+  unit <- titles[keep][match(reservations$room_id, rooms[keep])]
+  unit <- ifelse(is.na(unit), reservations$listing_title, unit)
   if (is.null(listings)) {
     return(unit)
   }

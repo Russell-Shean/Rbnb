@@ -55,3 +55,24 @@ test_that("parse_confirmed_changes reads the thread and guest", {
   expect_equal(out$thread_id, c("9000000004", "9000000006"))
   expect_equal(out$guest_first_name, c("Dana", "Fay"))
 })
+
+test_that("payment details are parsed from the payout section", {
+  out <- parse_confirmations(fake_mailbox(), tz = "Asia/Taipei")
+  a <- out[out$confirmation_code == "HMAAAA0001", ]
+  expect_equal(a$currency, "TWD")
+  expect_equal(a$guest_paid, 15120)
+  expect_equal(c(a$accommodation, a$cleaning_fee, a$host_fee, a$adjustments, a$payout),
+               c(12000, 1500, -405, 0, 13095))
+
+  # "住宿總額" label, a discount, no cleaning fee, and the "您賺取" total label.
+  f <- out[out$confirmation_code == "HMFFFF0006", ]
+  expect_equal(c(f$accommodation, f$cleaning_fee, f$host_fee, f$adjustments, f$payout),
+               c(9000, 0, -1255.5, -900, 6844.5))
+})
+
+test_that("parse_amount reads signs and ignores currency symbols", {
+  expect_equal(
+    Rbnb:::parse_amount(c("$17,956.25", "-$3,293.75", "- ﺍ.ﺇ 1,200.5", NA, "$0.00")),
+    c(17956.25, -3293.75, -1200.5, NA, 0)
+  )
+})

@@ -39,6 +39,22 @@ A tibble with one row per reservation, sorted by check-in date:
 \code{infants}, \code{guests}, \code{thread_id}, \code{changed} (whether an accepted change
 was applied), \code{updated_at} (when the latest details were received), and
 \code{source} (which kind of email they came from).
+
+Payment details, from the host payout section of the latest email:
+\itemize{
+\item \code{currency}: the currency code, e.g. \code{"TWD"}.
+\item \code{guest_paid}: the total the guest paid.
+\item \code{accommodation}: the nightly rate total before fees.
+\item \code{cleaning_fee}: the cleaning fee paid to the host.
+\item \code{host_fee}: Airbnb's host service fee (negative).
+\item \code{adjustments}: discounts and price adjustments (usually negative), so
+that \code{accommodation + cleaning_fee + host_fee + adjustments == payout}.
+\item \code{payout}: what the host receives.
+}
+
+If an accepted change is newer than the latest confirmation or reminder
+(\code{source == "change_accepted"}), the payment details predate the change.
+Use \code{\link[=summarise_payouts]{summarise_payouts()}} to total payouts per unit and month.
 }
 \description{
 Combines booking confirmations, arrival reminders, cancellations, and

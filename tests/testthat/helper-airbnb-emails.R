@@ -19,21 +19,43 @@ email_row <- function(id, subject, body, received,
   )
 }
 
-stay_section <- function(checkin, checkout, checkin_time, checkout_time, guests, code) {
+# The host payout section. `payout_lines` are the lines between the heading
+# and the total, e.g. c("4 晚房費   $12,000.00", "清潔費   $1,500.00").
+default_payout_lines <- c(
+  "4 晚房費   $12,000.00",
+  "清潔費   $1,500.00",
+  "房東服務費 (3.0%)   -$405.00"
+)
+
+payment_section <- function(payout_lines = default_payout_lines,
+                            payout = "$13,095.00", guest_total = "$15,120.00",
+                            total_label = "你的收入") {
+  paste0(
+    "客人已支付\n\n$3,000.00 x 4 晚   $12,000.00\n\n清潔費   $1,500.00\n\n",
+    "總金額 (TWD)   ", guest_total, "\n\n\n\n\n",
+    "房東收款\n\n", paste(payout_lines, collapse = "\n\n"), "\n\n",
+    total_label, "   ", payout, "\n\n\n\n",
+    "查看收入查看收入\n[https://www.airbnb.com.tw/users/transaction_history]\n"
+  )
+}
+
+stay_section <- function(checkin, checkout, checkin_time, checkout_time, guests, code,
+                         payment = payment_section()) {
   paste0(
     "入住              退房\n                \n",
     checkin, "   ", checkout, "\n                \n",
     checkin_time, "          ", checkout_time, "\n\n\n\n\n",
     "人數\n\n", guests, "\n\n\n\n\n",
     "確認碼\n", code, "\n\n\n\n\n\n",
-    "客人已支付\n\n$3,000.00 x 4 晚   $12,000.00\n"
+    payment
   )
 }
 
 fake_confirmation <- function(id, received, code, guest, first_name, room_id, title,
                               checkin, checkout, checkin_time = "下午4:00",
                               checkout_time = "上午11:00", guests = "2 名成人",
-                              thread = "9000000001", arrival = "3月10日") {
+                              thread = "9000000001", arrival = "3月10日",
+                              payment = payment_section()) {
   tpl <- "booking/host/ReservationHostConfirmationTemplate"
   body <- paste0(
     "%opentrack%\n", airbnb_link("hosting/reservations", tpl), "\n\n\n",
@@ -44,7 +66,7 @@ fake_confirmation <- function(id, received, code, guest, first_name, room_id, ti
     "[", airbnb_link(paste0("hosting/thread/", thread), tpl), "]\n\n\n",
     airbnb_link(paste0("rooms/", room_id), tpl), "\n\n", title, "\n\n整套房子／公寓\n\n",
     "[", airbnb_link(paste0("rooms/", room_id), tpl), "]\n\n\n\n",
-    stay_section(checkin, checkout, checkin_time, checkout_time, guests, code)
+    stay_section(checkin, checkout, checkin_time, checkout_time, guests, code, payment)
   )
   subject <- paste0("預訂已確認 - ", gsub(" ", "", guest), "於", arrival, "抵達")
   email_row(id, subject, body, received)
@@ -154,7 +176,13 @@ fake_mailbox <- function() {
     fake_confirmation("f1", "2027-01-21 03:00:00", "HMFFFF0006", "Fay Ho", "Fay",
                       "1000000000000000001", "Test Loft One",
                       "2027年7月1日 週四", "2027年7月4日 週日", guests = "1 名成人",
-                      thread = "9000000006"),
+                      thread = "9000000006",
+                      payment = payment_section(
+                        payout_lines = c("住宿總額   $9,000.00", "長租折扣   -$900.00",
+                                         "房東服務費 (15.5%)   -$1,255.50"),
+                        payout = "$6,844.50", guest_total = "$9,000.00",
+                        total_label = "您賺取"
+                      )),
     fake_change_request("f2", "2027-02-03 03:00:00", "Fay Ho", "1A · Test Loft One",
                         original_guests = 1, requested_guests = 2),
     fake_change_accepted("f3", "2027-02-03 04:00:00", "Fay", "Test Loft One", "9000000006",

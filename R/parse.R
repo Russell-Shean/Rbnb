@@ -23,7 +23,9 @@
 #'   booking), `room_id`, `listing_title`, `guest_name` (confirmations only),
 #'   `guest_first_name`, `checkin_date`, `checkout_date`, `checkin_time`,
 #'   `checkout_time` (24-hour `"HH:MM"`), `adults`, `children`, `infants`, and
-#'   `guests` (adults plus children).
+#'   `guests` (adults plus children), and the payment details described in
+#'   [build_reservations()]: `currency`, `guest_paid`, `accommodation`,
+#'   `cleaning_fee`, `host_fee`, `adjustments`, and `payout`.
 #'
 #'   `parse_cancellations()` returns `confirmation_code`.
 #'
@@ -139,6 +141,16 @@ parse_stay_details <- function(x, locale, tz) {
   adults <- count(locale$adults)
   children <- count(locale$children)
 
+  guest_total <- stringr::str_match(text, locale$guest_total)
+  payout_block <- extract_group(text, locale$payout_block)
+  amount <- function(pattern) parse_amount(extract_group(payout_block, pattern))
+  payout <- amount(locale$payout_total)
+  accommodation <- amount(locale$payout_accommodation)
+  # No cleaning-fee line means the listing charges no cleaning fee.
+  cleaning_fee <- amount(locale$payout_cleaning_fee)
+  cleaning_fee[is.na(cleaning_fee) & !is.na(payout)] <- 0
+  host_fee <- amount(locale$payout_host_fee)
+
   code <- extract_group(text, locale$confirmation_code)
   from_link <- stringr::str_extract(x$body, "(?<=/reservations/details/)[A-Z0-9]{8,12}")
   code <- ifelse(is.na(code), from_link, code)
@@ -158,7 +170,14 @@ parse_stay_details <- function(x, locale, tz) {
     adults = adults,
     children = children,
     infants = count(locale$infants),
-    guests = adults + children
+    guests = adults + children,
+    currency = guest_total[, 2],
+    guest_paid = parse_amount(guest_total[, 3]),
+    accommodation = accommodation,
+    cleaning_fee = cleaning_fee,
+    host_fee = host_fee,
+    adjustments = round(payout - accommodation - cleaning_fee - host_fee, 2),
+    payout = payout
   )
 }
 
@@ -167,10 +186,15 @@ stay_columns <- function(x) {
     "email_id", "received_at", "source", "confirmation_code", "thread_id",
     "room_id", "listing_title", "guest_name", "guest_first_name",
     "checkin_date", "checkout_date", "checkin_time", "checkout_time",
-    "adults", "children", "infants", "guests"
+    "adults", "children", "infants", "guests", payment_columns
   )
   x[, cols]
 }
+
+payment_columns <- c(
+  "currency", "guest_paid", "accommodation", "cleaning_fee", "host_fee",
+  "adjustments", "payout"
+)
 
 # Message thread ID from links such as /hosting/thread/123 or
 # /messaging/thread/123.

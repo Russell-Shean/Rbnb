@@ -39,7 +39,9 @@ and \code{received_at}.
 booking), \code{room_id}, \code{listing_title}, \code{guest_name} (confirmations only),
 \code{guest_first_name}, \code{checkin_date}, \code{checkout_date}, \code{checkin_time},
 \code{checkout_time} (24-hour \code{"HH:MM"}), \code{adults}, \code{children}, \code{infants}, and
-\code{guests} (adults plus children).
+\code{guests} (adults plus children), and the payment details described in
+\code{\link[=build_reservations]{build_reservations()}}: \code{currency}, \code{guest_paid}, \code{accommodation},
+\code{cleaning_fee}, \code{host_fee}, \code{adjustments}, and \code{payout}.
 
 \code{parse_cancellations()} returns \code{confirmation_code}.
 

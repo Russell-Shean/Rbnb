@@ -19,7 +19,7 @@ build_reservations(
 \item{listings}{Optional data frame with columns \code{room_id} and \code{unit},
 giving each Airbnb listing your own name for it (such as a room number).
 Use \code{\link[=airbnb_listings]{airbnb_listings()}} to find your room IDs. Listings not in the table
-use their Airbnb title as the unit.}
+use their most recent Airbnb title as the unit.}
 
 \item{locale}{The language of your Airbnb emails: a code from
 \code{\link[=airbnb_locales]{airbnb_locales()}} or a list from \code{\link[=airbnb_locale]{airbnb_locale()}}.}
@@ -37,8 +37,11 @@ A tibble with one row per reservation, sorted by check-in date:
 \code{guest_name}, \code{guest_first_name}, \code{checkin_date}, \code{checkout_date},
 \code{checkin_time}, \code{checkout_time}, \code{nights}, \code{adults}, \code{children},
 \code{infants}, \code{guests}, \code{thread_id}, \code{changed} (whether an accepted change
-was applied), \code{updated_at} (when the latest details were received), and
-\code{source} (which kind of email they came from).
+was applied), \code{unresolved_change} (whether a change was accepted that
+the emails don't describe, typically one the host proposed; check these
+in the Airbnb app), \code{booked_at} (when the first email about the booking
+arrived, normally the confirmation), \code{updated_at} (when the latest details
+were received), and \code{source} (which kind of email they came from).
 
 Payment details, from the host payout section of the latest email:
 \itemize{
@@ -74,7 +77,9 @@ earlier emails.
 reservation through the Airbnb message thread, and to the guest's change
 request through the reservation's original dates. A change is applied
 only if it is newer than the latest confirmation or reminder, since
-later reminders already include it.
+later reminders already include it. Changes proposed by the host have
+no request email, so they can't be applied; those reservations are
+flagged in \code{unresolved_change}. \code{\link[=find_overlaps]{find_overlaps()}} can help spot them.
 }
 }
 \examples{

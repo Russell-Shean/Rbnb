@@ -95,3 +95,21 @@ test_that("without listings, a renamed listing keeps one unit name", {
   expect_equal(unique(loft$unit), "Test Loft One Renamed")
   expect_true("Test Loft One" %in% loft$listing_title)
 })
+
+test_that("build_reservations records booking time and unresolved changes", {
+  res <- build_reservations(fake_mailbox(), tz = "Asia/Taipei")
+  a <- res[res$confirmation_code == "HMAAAA0001", ]
+  expect_equal(format(a$booked_at, tz = "UTC"), "2027-01-05 03:00:00")
+  expect_false(any(res$unresolved_change))
+
+  # A change the host proposed: accepted, but no request email describes it.
+  box <- dplyr::bind_rows(
+    fake_mailbox(),
+    fake_change_accepted("g2", "2027-02-11 03:00:00", "Gus", "Test Studio Three",
+                         "9000000007", subject = "你的預訂變更已接受")
+  )
+  res <- build_reservations(box, tz = "Asia/Taipei")
+  g <- res[res$confirmation_code == "HMGGGG0007", ]
+  expect_true(g$unresolved_change)
+  expect_false(g$changed)
+})

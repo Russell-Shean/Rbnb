@@ -1,5 +1,10 @@
 # Rbnb (development version)
 
+* New `payment_schedule()` lists what to pay cleaners: one cleaning per
+  checkout and one key card drop-off per arriving guest, with fees that can
+  change over time or differ per unit. `invoice_table()` lays the payments out
+  per day and unit, and `write_invoice_xlsx()` saves a formatted Excel invoice
+  whose totals row follows your `unit_groups`.
 * New `cleaning_schedule()` builds a day-by-day table of checkouts (with
   whether to clean immediately), check-ins, and key card drop-offs;
   `format_schedule()` and `write_schedule()` turn it into the text schedule

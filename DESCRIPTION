@@ -3,7 +3,13 @@ Title: Tools for Getting Airbnb Data without an API
 Version: 0.0.0.9000
 Authors@R: 
     person("Russell", "Shean", , "russshean@gmail.com", role = c("aut", "cre"))
-Description: Tools for working with Airbnb data in R.
+Description: Airbnb offers hosts no API, but emails them about every
+    booking. Reads those emails from Gmail and builds a table of reservations
+    with dates, guests, and payouts, kept current with reminders,
+    cancellations, and accepted changes. Builds on it to track payouts per
+    property, create cleaning schedules and key card drop-off plans, produce
+    cleaner invoices, and share results through Google Drive, Gmail, and
+    LINE.
 Depends: 
     R (>= 4.1.0)
 License: file LICENSE
@@ -12,6 +18,8 @@ BugReports: https://github.com/Russell-Shean/Rbnb/issues
 Encoding: UTF-8
 Roxygen: list(markdown = TRUE)
 Suggests: 
+    knitr,
+    rmarkdown,
     testthat (>= 3.0.0),
     withr
 Config/testthat/edition: 3
@@ -26,3 +34,4 @@ Imports:
     rlang,
     stringr,
     tibble
+VignetteBuilder: knitr

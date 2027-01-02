@@ -6,7 +6,7 @@
 \alias{Rbnb-package}
 \title{Rbnb: Tools for Getting Airbnb Data without an API}
 \description{
-Tools for working with Airbnb data in R.
+Airbnb offers hosts no API, but emails them about every booking. Reads those emails from Gmail and builds a table of reservations with dates, guests, and payouts, kept current with reminders, cancellations, and accepted changes. Builds on it to track payouts per property, create cleaning schedules and key card drop-off plans, produce cleaner invoices, and share results through Google Drive, Gmail, and LINE.
 }
 \seealso{
 Useful links:

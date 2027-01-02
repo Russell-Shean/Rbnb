@@ -2,3 +2,49 @@ url: https://www.russellshean.com/Rbnb/
 template:
   bootstrap: 5
 
+articles:
+  - title: Guides
+    navbar: ~
+    contents:
+      - Rbnb
+      - automation
+
+reference:
+  - title: Connect to Google
+    desc: Authorise Rbnb to read and send Gmail and upload to Google Drive.
+    contents:
+      - rbnb_auth
+      - rbnb_has_auth
+      - rbnb_scopes
+  - title: Download emails
+    contents:
+      - fetch_airbnb_emails
+      - read_email_json
+  - title: Build reservations
+    desc: Turn Airbnb emails into one row per booking.
+    contents:
+      - build_reservations
+      - airbnb_listings
+      - find_overlaps
+      - classify_airbnb_emails
+      - parse_airbnb_emails
+      - airbnb_locale
+  - title: Payouts
+    contents:
+      - summarise_payouts
+  - title: Cleaning schedules
+    contents:
+      - cleaning_schedule
+      - format_schedule
+      - keycard_drops
+      - same_day_checkins
+      - month_dates
+  - title: Cleaner payments
+    contents:
+      - payment_schedule
+      - invoice_table
+  - title: Share results
+    contents:
+      - drive_upload
+      - gmail_send
+      - line_push

@@ -11,7 +11,7 @@ line_push(to, text, token = Sys.getenv("LINE_CHANNEL_ACCESS_TOKEN"))
 \code{"C"}, user IDs with \code{"U"}.}
 
 \item{text}{The message text. \code{NULL} or \code{""} sends nothing, so you can pass
-the result of \code{format_same_day_message()} directly.}
+the result of \code{\link[=format_same_day_message]{format_same_day_message()}} directly.}
 
 \item{token}{The channel access token.}
 }

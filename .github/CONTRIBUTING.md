@@ -212,6 +212,14 @@ the author:
 - Tests must not depend on network access or external services unless skipped
   with `testthat::skip_on_cran()` / `skip_if_offline()`. Prefer small fixture
   data or mocking (`testthat::local_mocked_bindings()`).
+- **Never commit real emails or anything derived from them.** Airbnb emails
+  contain guests' names, contact details, and booking codes. Build test data
+  with the synthetic email helpers in `tests/testthat/helper-airbnb-emails.R`,
+  using made-up names, confirmation codes (`HMTEST0001`), room IDs, and
+  listing titles. Check real-data behaviour locally, outside the repository.
+- Email parsing rules live in `inst/locales/<code>.json`. To support a new
+  email language, add a file there with the same fields as `zh-TW.json`,
+  plus synthetic test emails in that language.
 - Run the suite with `devtools::test()` and check coverage with
   `covr::report()`. Aim to keep coverage from falling with each pull request.
 
